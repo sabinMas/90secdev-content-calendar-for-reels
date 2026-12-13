@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Reel Calendar</title>
+<style>
+  :root {
+    --bg: #0e1116;
+    --panel: #171b22;
+    --panel-2: #1e242d;
+    --line: #2a313b;
+    --text: #e6e9ee;
+    --muted: #8a94a3;
+    --accent: #6c8cff;
+    --today: #243049;
+    --tiktok: #25f4ee;
+    --instagram: #e1306c;
+    --youtube: #ff4b4b;
+    --facebook: #4a84ff;
+    --idea: #b0b7c3;
+    --filmed: #f0b429;
+    --posted: #35c47a;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 15px;
+    line-height: 1.4;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 14px 12px 60px; }
+
+  header.top {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; margin-bottom: 14px;
+  }
+  header.top h1 { font-size: 18px; margin: 0; font-weight: 650; letter-spacing: .2px; }
+  .nav { display: flex; align-items: center; gap: 8px; }
+  .nav .month { min-width: 128px; text-align: center; font-weight: 600; font-size: 15px; }
+  button {
+    font: inherit; color: var(--text); background: var(--panel-2);
+    border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px;
+    cursor: pointer; transition: background .15s, border-color .15s;
+  }
+  button:hover { background: #262e39; }
+  button:active { transform: translateY(1px); }
+  .icon-btn { padding: 8px 12px; font-size: 16px; line-height: 1; }
+  .btn-accent { background: var(--accent); border-color: var(--accent); color: #0b1020; font-weight: 600; }
+  .btn-accent:hover { background: #5b7cf5; }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0 0 12px; font-size: 12px; color: var(--muted); }
+  .legend .item { display: flex; align-items: center; gap: 5px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }
+
+  .dow {
+    display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px;
+    margin-bottom: 6px; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px;
+  }
+  .dow span { text-align: center; }
+
+  .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+  .cell {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    min-height: 92px; padding: 6px; display: flex; flex-direction: column; gap: 4px;
+    cursor: pointer; overflow: hidden; position: relative;
+  }
+  .cell.empty { background: transparent; border-color: transparent; cursor: default; }
+  .cell.today { border-color: var(--accent); background: var(--today); }
+  .cell:not(.empty):hover { border-color: #3a4454; }
+  .cell .num { font-size: 12px; color: var(--muted); font-weight: 600; }
+  .cell.today .num { color: var(--accent); }
+  .posts { display: flex; flex-direction: column; gap: 3px; overflow: hidden; }
+  .chip {
+    font-size: 11px; border-radius: 6px; padding: 2px 5px;
+    background: var(--panel-2); border-left: 3px solid var(--line); overflow: hidden;
+  }
+  .chip .line { display: flex; align-items: center; gap: 4px; white-space: nowrap; overflow: hidden; }
+  .chip .ttl { overflow: hidden; text-overflow: ellipsis; }
+  .chip .st { margin-left: auto; width: 7px; height: 7px; border-radius: 50%; flex: none; }
+  .chip .cap { color: var(--muted); font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+  .more { font-size: 10px; color: var(--muted); }
+
+  /* Modal */
+  .overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,.6); backdrop-filter: blur(2px);
+    display: none; align-items: flex-end; justify-content: center; z-index: 50;
+  }
+  .overlay.open { display: flex; }
+  .sheet {
+    background: var(--panel); width: 100%; max-width: 520px; border: 1px solid var(--line);
+    border-radius: 16px 16px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+    max-height: 88vh; overflow-y: auto;
+  }
+  .sheet h2 { margin: 0 0 2px; font-size: 16px; }
+  .sheet .sub { color: var(--muted); font-size: 13px; margin-bottom: 14px; }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 5px; }
+  input[type=text], textarea {
+    width: 100%; background: var(--panel-2); border: 1px solid var(--line); color: var(--text);
+    border-radius: 10px; padding: 10px; font: inherit; resize: vertical;
+  }
+  input[type=text]:focus, textarea:focus { outline: none; border-color: var(--accent); }
+  .opts { display: flex; flex-wrap: wrap; gap: 7px; }
+  .opt {
+    border: 1px solid var(--line); background: var(--panel-2); border-radius: 999px;
+    padding: 7px 13px; font-size: 13px; cursor: pointer; display: flex; align-items: center; gap: 6px;
+  }
+  .opt.sel { border-color: var(--pick, var(--accent)); background: color-mix(in srgb, var(--pick, var(--accent)) 18%, var(--panel-2)); }
+  .row-actions { display: flex; gap: 8px; margin-top: 18px; }
+  .row-actions .grow { flex: 1; }
+  .btn-danger { background: transparent; border-color: #5a2a33; color: #ff8a9a; }
+  .btn-danger:hover { background: #2a1a1f; }
+
+  .existing { margin-top: 6px; display: flex; flex-direction: column; gap: 6px; }
+  .existing .row {
+    display: flex; align-items: center; gap: 8px; background: var(--panel-2);
+    border: 1px solid var(--line); border-left-width: 3px; border-radius: 8px; padding: 7px 9px; cursor: pointer;
+  }
+  .existing .row:hover { border-color: #3a4454; }
+  .existing .meta { font-size: 11px; color: var(--muted); }
+  .existing .row .ttl { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .empty-hint { color: var(--muted); font-size: 13px; padding: 4px 0 2px; }
+  .divider { height: 1px; background: var(--line); margin: 14px 0; border: 0; }
+
+  /* Caption attach box in editor */
+  .cap-box {
+    background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px;
+    padding: 10px; margin-top: 5px;
+  }
+  .cap-box .cap-label { font-weight: 600; font-size: 13px; margin-bottom: 3px; }
+  .cap-box .cap-text { font-size: 12px; color: var(--muted); white-space: pre-wrap; word-break: break-word; }
+  .cap-box .cap-tags { font-size: 12px; color: var(--accent); margin-top: 5px; word-break: break-word; }
+  .cap-box .cap-actions { display: flex; gap: 8px; margin-top: 9px; }
+  .cap-box .cap-actions button { padding: 6px 11px; font-size: 13px; }
+
+  /* Caption bank / picker list */
+  .cap-list { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+  .cap-item {
+    background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px;
+    padding: 9px 11px; cursor: pointer;
+  }
+  .cap-item:hover { border-color: #3a4454; }
+  .cap-item .ci-label { font-weight: 600; font-size: 13px; }
+  .cap-item .ci-text { font-size: 12px; color: var(--muted); margin-top: 2px;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .cap-item .ci-tags { font-size: 12px; color: var(--accent); margin-top: 4px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  @media (max-width: 560px) {
+    body { font-size: 14px; }
+    .cell { min-height: 68px; padding: 4px; border-radius: 8px; }
+    .cell .num { font-size: 11px; }
+    .chip { font-size: 10px; padding: 1px 4px; }
+    .grid, .dow { gap: 4px; }
+    header.top h1 { font-size: 16px; }
+    .nav .month { min-width: 96px; font-size: 14px; }
+    .hide-sm { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>🎬 Reel Calendar</h1>
+    <div class="nav">
+      <button class="icon-btn" id="prev" aria-label="Previous month">‹</button>
+      <div class="month" id="monthLabel">—</div>
+      <button class="icon-btn" id="next" aria-label="Next month">›</button>
+      <button id="todayBtn" class="hide-sm">Today</button>
+      <button id="bankBtn" aria-label="Caption bank">🏷️ <span class="hide-sm">Captions</span></button>
+    </div>
+  </header>
+
+  <div class="legend" id="legend"></div>
+
+  <div class="dow">
+    <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
+  </div>
+  <div class="grid" id="grid"></div>
+</div>
+
+<!-- Day sheet -->
+<div class="overlay" id="overlay">
+  <div class="sheet" id="sheet">
+    <!-- populated by JS -->
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var STORAGE_KEY = "reelCalendar.posts.v1";
+  var CAPTIONS_KEY = "reelCalendar.captions.v1";
+  var PLATFORMS = [
+    { id: "tiktok",    label: "TikTok",    color: "var(--tiktok)" },
+    { id: "instagram", label: "Instagram", color: "var(--instagram)" },
+    { id: "youtube",   label: "YouTube",   color: "var(--youtube)" },
+    { id: "facebook",  label: "Facebook",  color: "var(--facebook)" }
+  ];
+  var STATUSES = [
+    { id: "idea",   label: "Idea",   color: "var(--idea)" },
+    { id: "filmed", label: "Filmed", color: "var(--filmed)" },
+    { id: "posted", label: "Posted", color: "var(--posted)" }
+  ];
+  var MONTHS = ["January","February","March","April","May","June","July",
+                "August","September","October","November","December"];
+
+  function platform(id) { for (var i=0;i<PLATFORMS.length;i++) if (PLATFORMS[i].id===id) return PLATFORMS[i]; return PLATFORMS[0]; }
+  function status(id) { for (var i=0;i<STATUSES.length;i++) if (STATUSES[i].id===id) return STATUSES[i]; return STATUSES[0]; }
+
+  // ---- State ----
+  var view = new Date(); view.setDate(1);
+  var posts = load();
+  var captions = loadCaptions();
+
+  function load() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch (e) { return {}; }
+  }
+  function save() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(posts)); }
+    catch (e) { alert("Could not save — browser storage may be full or blocked."); }
+  }
+  function loadCaptions() {
+    try {
+      var raw = localStorage.getItem(CAPTIONS_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch (e) { return []; }
+  }
+  function saveCaptions() {
+    try { localStorage.setItem(CAPTIONS_KEY, JSON.stringify(captions)); }
+    catch (e) { alert("Could not save — browser storage may be full or blocked."); }
+  }
+  function findCaption(id) {
+    for (var i = 0; i < captions.length; i++) if (captions[i].id === id) return captions[i];
+    return null;
+  }
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+  function dateKey(y, m, d) {
+    return y + "-" + String(m+1).padStart(2,"0") + "-" + String(d).padStart(2,"0");
+  }
+  function todayKey() {
+    var t = new Date();
+    return dateKey(t.getFullYear(), t.getMonth(), t.getDate());
+  }
+
+  // ---- Elements ----
+  var grid = document.getElementById("grid");
+  var monthLabel = document.getElementById("monthLabel");
+  var overlay = document.getElementById("overlay");
+  var sheet = document.getElementById("sheet");
+
+  document.getElementById("prev").onclick = function(){ view.setMonth(view.getMonth()-1); render(); };
+  document.getElementById("next").onclick = function(){ view.setMonth(view.getMonth()+1); render(); };
+  document.getElementById("todayBtn").onclick = function(){ view = new Date(); view.setDate(1); render(); };
+  document.getElementById("bankBtn").onclick = function(){ renderBankList(); overlay.classList.add("open"); };
+  overlay.onclick = function(e){ if (e.target === overlay) closeSheet(); };
+  document.addEventListener("keydown", function(e){ if (e.key === "Escape") closeSheet(); });
+
+  // ---- Legend ----
+  (function buildLegend(){
+    var el = document.getElementById("legend");
+    var html = "";
+    PLATFORMS.forEach(function(p){
+      html += '<span class="item"><span class="dot" style="background:'+p.color+'"></span>'+p.label+'</span>';
+    });
+    html += '<span style="flex:1"></span>';
+    STATUSES.forEach(function(s){
+      html += '<span class="item"><span class="dot" style="background:'+s.color+'"></span>'+s.label+'</span>';
+    });
+    el.innerHTML = html;
+  })();
+
+  // ---- Render calendar ----
+  function render() {
+    var y = view.getFullYear(), m = view.getMonth();
+    monthLabel.textContent = MONTHS[m] + " " + y;
+
+    var first = new Date(y, m, 1).getDay();      // 0=Sun
+    var daysIn = new Date(y, m+1, 0).getDate();
+    var tKey = todayKey();
+
+    var html = "";
+    for (var i = 0; i < first; i++) html += '<div class="cell empty"></div>';
+
+    for (var d = 1; d <= daysIn; d++) {
+      var key = dateKey(y, m, d);
+      var list = posts[key] || [];
+      var cls = "cell" + (key === tKey ? " today" : "");
+      html += '<div class="'+cls+'" data-key="'+key+'">';
+      html += '<div class="num">'+d+'</div>';
+      html += '<div class="posts">';
+      var shown = list.slice(0, 3);
+      shown.forEach(function(p){
+        var pf = platform(p.platform), st = status(p.status);
+        var cap = p.captionId ? findCaption(p.captionId) : null;
+        html += '<div class="chip" style="border-left-color:'+pf.color+'">'
+             +  '<div class="line"><span class="ttl">'+escapeHtml(p.title || pf.label)+'</span>'
+             +  '<span class="st" style="background:'+st.color+'"></span></div>';
+        if (cap) html += '<div class="cap">💬 '+escapeHtml(cap.label || captionPreview(cap))+'</div>';
+        html += '</div>';
+      });
+      if (list.length > 3) html += '<div class="more">+'+(list.length-3)+' more</div>';
+      html += '</div></div>';
+    }
+    grid.innerHTML = html;
+
+    var cells = grid.querySelectorAll(".cell[data-key]");
+    for (var c = 0; c < cells.length; c++) {
+      cells[c].addEventListener("click", function(){ openDay(this.getAttribute("data-key")); });
+    }
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function(ch){
+      return { "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[ch];
+    });
+  }
+
+  function prettyDate(key) {
+    var p = key.split("-");
+    var dt = new Date(+p[0], +p[1]-1, +p[2]);
+    return dt.toLocaleDateString(undefined, { weekday:"long", month:"long", day:"numeric" });
+  }
+
+  // ---- Day sheet (list + add/edit) ----
+  function openDay(key) {
+    renderDayList(key);
+    overlay.classList.add("open");
+  }
+  function closeSheet() { overlay.classList.remove("open"); }
+
+  function renderDayList(key) {
+    var list = posts[key] || [];
+    var html = "";
+    html += '<h2>'+prettyDate(key)+'</h2>';
+    html += '<div class="sub">'+list.length+' post'+(list.length===1?"":"s")+' planned</div>';
+
+    if (list.length) {
+      html += '<div class="existing">';
+      list.forEach(function(p){
+        var pf = platform(p.platform), st = status(p.status);
+        var hasCap = p.captionId && findCaption(p.captionId);
+        html += '<div class="row" data-id="'+p.id+'" style="border-left-color:'+pf.color+'">'
+             +  '<span class="ttl">'+(hasCap ? "💬 " : "")+escapeHtml(p.title || "(untitled)")+'</span>'
+             +  '<span class="meta">'+pf.label+'</span>'
+             +  '<span class="dot" style="background:'+st.color+'" title="'+st.label+'"></span>'
+             +  '</div>';
+      });
+      html += '</div>';
+    } else {
+      html += '<div class="empty-hint">Nothing here yet. Add your first post.</div>';
+    }
+
+    html += '<hr class="divider">';
+    html += '<button class="btn-accent" id="addNew" style="width:100%">+ Add a post</button>';
+    sheet.innerHTML = html;
+
+    document.getElementById("addNew").onclick = function(){ renderEditor(key, null); };
+    var rows = sheet.querySelectorAll(".row[data-id]");
+    for (var i = 0; i < rows.length; i++) {
+      rows[i].addEventListener("click", function(){
+        renderEditor(key, this.getAttribute("data-id"));
+      });
+    }
+  }
+
+  function findPost(key, id) {
+    var list = posts[key] || [];
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return null;
+  }
+
+  function captionPreview(cap) {
+    var t = (cap.text || "").replace(/\s+/g, " ").trim();
+    if (!t) t = (cap.hashtags || "").replace(/\s+/g, " ").trim();
+    if (!t) return "(caption)";
+    return t.length > 42 ? t.slice(0, 42) + "…" : t;
+  }
+
+  function captureDraft() {
+    var ti = document.getElementById("f-title");
+    var no = document.getElementById("f-notes");
+    var ci = document.getElementById("f-captionId");
+    return {
+      title: ti ? ti.value : "",
+      platform: pickerValue("f-platform") || "tiktok",
+      status: pickerValue("f-status") || "idea",
+      notes: no ? no.value : "",
+      captionId: (ci && ci.value) ? ci.value : null
+    };
+  }
+
+  // draft: optional object carrying unsaved form state (used when toggling the caption picker)
+  function renderEditor(key, id, draft) {
+    var editing = findPost(key, id);
+    var cur = draft || editing || { title:"", platform:"tiktok", status:"idea", notes:"", captionId:null };
+    var showPicker = !!(draft && draft._pick);
+
+    var html = "";
+    html += '<h2>'+(editing ? "Edit post" : "New post")+'</h2>';
+    html += '<div class="sub">'+prettyDate(key)+'</div>';
+
+    html += '<label>Title</label>';
+    html += '<input type="text" id="f-title" placeholder="e.g. Behind the scenes clip" value="'+escapeHtml(cur.title)+'">';
+
+    html += '<label>Platform</label><div class="opts" id="f-platform">';
+    PLATFORMS.forEach(function(p){
+      html += '<div class="opt'+(p.id===cur.platform?" sel":"")+'" data-v="'+p.id+'" style="--pick:'+p.color+'">'
+           +  '<span class="dot" style="background:'+p.color+'"></span>'+p.label+'</div>';
+    });
+    html += '</div>';
+
+    html += '<label>Status</label><div class="opts" id="f-status">';
+    STATUSES.forEach(function(s){
+      html += '<div class="opt'+(s.id===cur.status?" sel":"")+'" data-v="'+s.id+'" style="--pick:'+s.color+'">'
+           +  '<span class="dot" style="background:'+s.color+'"></span>'+s.label+'</div>';
+    });
+    html += '</div>';
+
+    html += '<label>Caption</label>';
+    html += '<input type="hidden" id="f-captionId" value="'+escapeHtml(cur.captionId||"")+'">';
+    html += renderCapSection(cur.captionId, showPicker);
+
+    html += '<label>Notes</label>';
+    html += '<textarea id="f-notes" rows="3" placeholder="Hook, caption ideas, props…">'+escapeHtml(cur.notes||"")+'</textarea>';
+
+    html += '<div class="row-actions">';
+    if (editing) html += '<button class="btn-danger" id="f-del">Delete</button>';
+    html += '<button class="grow" id="f-cancel">Back</button>';
+    html += '<button class="btn-accent grow" id="f-save">Save</button>';
+    html += '</div>';
+
+    sheet.innerHTML = html;
+
+    setupPicker("f-platform");
+    setupPicker("f-status");
+    wireCapSection(key, id);
+
+    document.getElementById("f-cancel").onclick = function(){ renderDayList(key); };
+    document.getElementById("f-save").onclick = function(){
+      var d = captureDraft();
+      if (!posts[key]) posts[key] = [];
+      if (editing) {
+        editing.title = d.title.trim(); editing.platform = d.platform;
+        editing.status = d.status; editing.notes = d.notes.trim(); editing.captionId = d.captionId;
+      } else {
+        posts[key].push({ id: uid(), title: d.title.trim(), platform: d.platform,
+          status: d.status, notes: d.notes.trim(), captionId: d.captionId });
+      }
+      save();
+      renderDayList(key);
+      render();
+    };
+    if (editing) {
+      document.getElementById("f-del").onclick = function(){
+        posts[key] = (posts[key] || []).filter(function(p){ return p.id !== id; });
+        if (!posts[key].length) delete posts[key];
+        save();
+        renderDayList(key);
+        render();
+      };
+    }
+    if (!showPicker) document.getElementById("f-title").focus();
+  }
+
+  function renderCapSection(captionId, showPicker) {
+    if (showPicker) {
+      var html = '<div class="cap-box">';
+      if (captions.length) {
+        html += '<div class="cap-list">';
+        captions.forEach(function(c){
+          html += '<div class="cap-item" data-pick="'+c.id+'">'
+               +  '<div class="ci-label">'+escapeHtml(c.label || "(untitled)")+'</div>';
+          if (c.text) html += '<div class="ci-text">'+escapeHtml(c.text)+'</div>';
+          if (c.hashtags) html += '<div class="ci-tags">'+escapeHtml(c.hashtags)+'</div>';
+          html += '</div>';
+        });
+        html += '</div>';
+      } else {
+        html += '<div class="empty-hint">No saved captions yet. Close this and tap “Captions” up top to build your bank.</div>';
+      }
+      html += '<div class="cap-actions"><button id="cap-pick-cancel">Cancel</button></div>';
+      html += '</div>';
+      return html;
+    }
+    var cap = captionId ? findCaption(captionId) : null;
+    if (cap) {
+      var h = '<div class="cap-box">';
+      h += '<div class="cap-label">'+escapeHtml(cap.label || "(untitled)")+'</div>';
+      if (cap.text) h += '<div class="cap-text">'+escapeHtml(cap.text)+'</div>';
+      if (cap.hashtags) h += '<div class="cap-tags">'+escapeHtml(cap.hashtags)+'</div>';
+      h += '<div class="cap-actions"><button id="cap-change">Change</button>'
+        +  '<button class="btn-danger" id="cap-remove">Remove</button></div>';
+      h += '</div>';
+      return h;
+    }
+    return '<div class="cap-box"><div class="empty-hint" style="padding:0 0 8px">No caption attached.</div>'
+        +  '<button id="cap-attach">Attach a caption</button></div>';
+  }
+
+  function wireCapSection(key, id) {
+    var attach = document.getElementById("cap-attach");
+    var change = document.getElementById("cap-change");
+    var remove = document.getElementById("cap-remove");
+    var cancel = document.getElementById("cap-pick-cancel");
+
+    function openPicker() {
+      var d = captureDraft(); d._pick = true; renderEditor(key, id, d);
+    }
+    if (attach) attach.onclick = openPicker;
+    if (change) change.onclick = openPicker;
+    if (remove) remove.onclick = function(){
+      var d = captureDraft(); d.captionId = null; renderEditor(key, id, d);
+    };
+    if (cancel) cancel.onclick = function(){
+      var d = captureDraft(); renderEditor(key, id, d);
+    };
+    var items = sheet.querySelectorAll(".cap-item[data-pick]");
+    for (var i = 0; i < items.length; i++) {
+      items[i].addEventListener("click", function(){
+        var d = captureDraft(); d.captionId = this.getAttribute("data-pick"); renderEditor(key, id, d);
+      });
+    }
+  }
+
+  // ---- Caption bank ----
+  function renderBankList() {
+    var html = "";
+    html += '<h2>Caption Bank</h2>';
+    html += '<div class="sub">Reusable captions &amp; hashtag sets</div>';
+    if (captions.length) {
+      html += '<div class="cap-list">';
+      captions.forEach(function(c){
+        html += '<div class="cap-item" data-id="'+c.id+'">'
+             +  '<div class="ci-label">'+escapeHtml(c.label || "(untitled)")+'</div>';
+        if (c.text) html += '<div class="ci-text">'+escapeHtml(c.text)+'</div>';
+        if (c.hashtags) html += '<div class="ci-tags">'+escapeHtml(c.hashtags)+'</div>';
+        html += '</div>';
+      });
+      html += '</div>';
+    } else {
+      html += '<div class="empty-hint">No captions yet. Save your go-to captions and hashtag sets here, then attach them to any post.</div>';
+    }
+    html += '<hr class="divider">';
+    html += '<button class="btn-accent" id="bankAdd" style="width:100%">+ New caption</button>';
+    sheet.innerHTML = html;
+
+    document.getElementById("bankAdd").onclick = function(){ renderBankEditor(null); };
+    var rows = sheet.querySelectorAll(".cap-item[data-id]");
+    for (var i = 0; i < rows.length; i++) {
+      rows[i].addEventListener("click", function(){ renderBankEditor(this.getAttribute("data-id")); });
+    }
+  }
+
+  function renderBankEditor(id) {
+    var editing = findCaption(id);
+    var cur = editing || { label:"", text:"", hashtags:"" };
+
+    var html = "";
+    html += '<h2>'+(editing ? "Edit caption" : "New caption")+'</h2>';
+    html += '<div class="sub">Give it a label so it is easy to find</div>';
+
+    html += '<label>Label</label>';
+    html += '<input type="text" id="c-label" placeholder="e.g. Monday motivation" value="'+escapeHtml(cur.label)+'">';
+
+    html += '<label>Caption text</label>';
+    html += '<textarea id="c-text" rows="4" placeholder="Write the caption you reuse…">'+escapeHtml(cur.text||"")+'</textarea>';
+
+    html += '<label>Hashtag set</label>';
+    html += '<textarea id="c-tags" rows="2" placeholder="#reels #fyp #creator">'+escapeHtml(cur.hashtags||"")+'</textarea>';
+
+    html += '<div class="row-actions">';
+    if (editing) html += '<button class="btn-danger" id="c-del">Delete</button>';
+    html += '<button class="grow" id="c-cancel">Back</button>';
+    html += '<button class="btn-accent grow" id="c-save">Save</button>';
+    html += '</div>';
+
+    sheet.innerHTML = html;
+
+    document.getElementById("c-cancel").onclick = function(){ renderBankList(); };
+    document.getElementById("c-save").onclick = function(){
+      var label = document.getElementById("c-label").value.trim();
+      var text = document.getElementById("c-text").value.trim();
+      var tags = document.getElementById("c-tags").value.trim();
+      if (!label && !text && !tags) { renderBankList(); return; }
+      if (editing) {
+        editing.label = label; editing.text = text; editing.hashtags = tags;
+      } else {
+        captions.push({ id: uid(), label: label, text: text, hashtags: tags });
+      }
+      saveCaptions();
+      renderBankList();
+      render();
+    };
+    if (editing) {
+      document.getElementById("c-del").onclick = function(){
+        captions = captions.filter(function(c){ return c.id !== id; });
+        saveCaptions();
+        renderBankList();
+        render();
+      };
+    }
+    document.getElementById("c-label").focus();
+  }
+
+  function setupPicker(containerId) {
+    var box = document.getElementById(containerId);
+    var opts = box.querySelectorAll(".opt");
+    for (var i = 0; i < opts.length; i++) {
+      opts[i].addEventListener("click", function(){
+        for (var j = 0; j < opts.length; j++) opts[j].classList.remove("sel");
+        this.classList.add("sel");
+      });
+    }
+  }
+  function pickerValue(containerId) {
+    var sel = document.getElementById(containerId).querySelector(".opt.sel");
+    return sel ? sel.getAttribute("data-v") : null;
+  }
+
+  render();
+})();
+</script>
+</body>
+</html>
